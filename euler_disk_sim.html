@@ -24,7 +24,7 @@
 
     body {
       margin: 0;
-      padding: 16px;
+      padding: 14px 16px 24px;
       font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -41,16 +41,16 @@
       align-items: baseline;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
     h1 {
       margin: 0;
-      font-size: 1.35rem;
+      font-size: 1.3rem;
     }
 
     .hint {
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       color: var(--muted);
     }
 
@@ -59,12 +59,14 @@
       grid-template-columns: 1.25fr 1.15fr 1.32fr;
       gap: 12px;
       margin-bottom: 12px;
+      align-items: stretch;
     }
 
     .col-stack {
       display: flex;
       flex-direction: column;
       gap: 12px;
+      justify-content: space-between;
     }
 
     .card {
@@ -77,17 +79,19 @@
 
     .card-title {
       font-weight: 700;
-      font-size: 0.98rem;
+      font-size: 0.95rem;
       margin-bottom: 6px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
     }
 
     .legend-inline {
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 500;
       color: var(--muted);
+      white-space: nowrap;
     }
 
     canvas {
@@ -97,11 +101,32 @@
       background: #ffffff;
     }
 
+    #canvas3d,
+    #canvasPhase {
+      height: 410px;
+    }
+
+    #canvasFft {
+      height: 185px;
+    }
+
+    .phase-spacer {
+      height: 207px;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    #canvasTheta,
+    #canvasDphi,
+    #canvasW3 {
+      height: 175px;
+    }
+
     .controls-card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 14px 16px;
+      padding: 12px 16px;
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
     }
 
@@ -109,20 +134,19 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 12px 20px;
-      padding-bottom: 12px;
-      margin-bottom: 12px;
+      gap: 10px 18px;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
       border-bottom: 1px solid #eef2f6;
     }
 
     button {
       border: 1px solid var(--border);
       border-radius: 7px;
-      padding: 7px 14px;
-      font-size: 0.92rem;
+      padding: 6px 13px;
+      font-size: 0.9rem;
       font-weight: 700;
       cursor: pointer;
-      transition: filter 0.15s ease;
     }
 
     button:hover {
@@ -157,21 +181,21 @@
       align-items: center;
       gap: 10px;
       flex: 1;
-      min-width: 240px;
+      min-width: 220px;
     }
 
     .sliders-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(300px, 1fr));
-      gap: 10px 28px;
+      grid-template-columns: repeat(2, minmax(280px, 1fr));
+      gap: 8px 28px;
     }
 
     .slider-row {
       display: grid;
-      grid-template-columns: 185px 1fr 68px;
+      grid-template-columns: 185px 1fr 64px;
       align-items: center;
       gap: 10px;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
     }
 
     .slider-row label {
@@ -183,7 +207,7 @@
       text-align: right;
       font-variant-numeric: tabular-nums;
       color: var(--muted);
-      font-size: 0.88rem;
+      font-size: 0.86rem;
     }
 
     input[type="range"] {
@@ -195,6 +219,9 @@
     @media (max-width: 1100px) {
       .grid-main {
         grid-template-columns: 1fr;
+      }
+      .phase-spacer {
+        display: none;
       }
       .sliders-grid {
         grid-template-columns: 1fr;
@@ -217,44 +244,42 @@
             <span>법선벡터 ê₃(t) 궤적</span>
             <span class="legend-inline"><span style="color:#0077bb">―</span> 궤적 · <span style="color:#d62728">―</span> 현재 ê₃ · 원반</span>
           </div>
-          <canvas id="canvas3d" height="430"></canvas>
+          <canvas id="canvas3d"></canvas>
         </div>
         <div class="card">
           <div class="card-title">
             <span>θ(t) FFT 스펙트럼</span>
             <span class="legend-inline">0 ~ 15 Hz</span>
           </div>
-          <canvas id="canvasFft" height="210"></canvas>
+          <canvas id="canvasFft"></canvas>
         </div>
       </div>
 
-      <!-- 중앙: 위상 공간 포트레이트 + 하단 FFT 여백 맞춤 -->
+      <!-- 중앙: 위상 공간 포트레이트 -->
       <div class="col-stack">
         <div class="card">
           <div class="card-title">
             <span>위상 공간 포트레이트</span>
             <span class="legend-inline"><span style="color:#111">●</span> 초기 · <span style="color:#0077bb">●</span> 현재 · <span style="color:#d62728">―</span> 궤적</span>
           </div>
-          <canvas id="canvasPhase" height="430"></canvas>
+          <canvas id="canvasPhase"></canvas>
         </div>
-        <div class="card" style="visibility: hidden;" aria-hidden="true">
-          <canvas height="210"></canvas>
-        </div>
+        <div class="phase-spacer" aria-hidden="true"></div>
       </div>
 
       <!-- 우측: 시간 동기화 시계열 3단 -->
       <div class="col-stack">
         <div class="card">
           <div class="card-title"><span>시간 동기화 시계열 — θ [rad]</span></div>
-          <canvas id="canvasTheta" height="195"></canvas>
+          <canvas id="canvasTheta"></canvas>
         </div>
         <div class="card">
           <div class="card-title"><span>각속도 — φ̇ [rad/s]</span></div>
-          <canvas id="canvasDphi" height="195"></canvas>
+          <canvas id="canvasDphi"></canvas>
         </div>
         <div class="card">
           <div class="card-title"><span>스핀 — ω₃ [rad/s]</span></div>
-          <canvas id="canvasW3" height="195"></canvas>
+          <canvas id="canvasW3"></canvas>
         </div>
       </div>
     </div>
@@ -268,7 +293,7 @@
 
         <div class="scrub-group" style="max-width: 280px;">
           <label for="sldSpeed" style="font-weight:600; white-space:nowrap;">재생 속도</label>
-          <input id="sldSpeed" type="range" min="0.2" max="3.0" step="0.05" value="1.0" />
+          <input id="sldSpeed" type="range" min="0.05" max="3.0" step="0.05" value="1.0" />
           <span id="valSpeed" class="slider-val">1.00x</span>
         </div>
 
@@ -510,19 +535,20 @@
     function prepCanvas(canvas) {
       const dpr = window.devicePixelRatio || 1;
       const rect = canvas.getBoundingClientRect();
-      const targetW = Math.max(200, Math.round(rect.width * dpr));
-      const targetH = Math.max(120, Math.round(canvas.height * dpr));
+      const cssW = Math.max(180, rect.width);
+      const cssH = Math.max(100, rect.height);
+      const targetW = Math.round(cssW * dpr);
+      const targetH = Math.round(cssH * dpr);
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
         canvas.height = targetH;
       }
       const ctx = canvas.getContext("2d");
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      return { ctx, w: rect.width, h: canvas.height };
+      return { ctx, w: cssW, h: cssH };
     }
 
     function project3D(x, y, z, w, h) {
-      // 간단한 등각/투시 혼합 뷰
       const yaw = 0.65;
       const pitch = 0.42;
       const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
@@ -533,9 +559,9 @@
       const z2 = z * cosP - y1 * sinP;
       const y2 = z * sinP + y1 * cosP;
 
-      const scale = Math.min(w, h) * 0.34;
+      const scale = Math.min(w, h) * 0.36;
       const cx = w * 0.5;
-      const cy = h * 0.64;
+      const cy = h * 0.65;
       const persp = 1.0 / (1.0 - y2 * 0.16);
       return {
         px: cx + x1 * scale * persp,
@@ -548,7 +574,6 @@
       const { ctx, w, h } = prepCanvas(canvas);
       ctx.clearRect(0, 0, w, h);
 
-      // 바닥 그리드 및 축
       ctx.strokeStyle = "#e5e9ef";
       ctx.lineWidth = 1;
       for (let g = -1; g <= 1.01; g += 0.5) {
@@ -567,7 +592,6 @@
         ctx.stroke();
       }
 
-      // 반구 와이어프레임
       ctx.strokeStyle = "rgba(120, 130, 145, 0.25)";
       ctx.lineWidth = 1;
       for (let vi = 1; vi <= 4; vi++) {
@@ -582,7 +606,6 @@
         ctx.stroke();
       }
 
-      // 법선벡터 궤적
       ctx.strokeStyle = "#0077bb";
       ctx.lineWidth = 2.4;
       ctx.beginPath();
@@ -593,7 +616,6 @@
       }
       ctx.stroke();
 
-      // 디스크 링 (법선벡터에 수직)
       const nx = exArr[curIdx], ny = eyArr[curIdx], nz = ezArr[curIdx];
       const ref = Math.abs(nz) < 0.9 ? [0, 0, 1] : [1, 0, 0];
       let ux = ny * ref[2] - nz * ref[1];
@@ -618,7 +640,6 @@
       }
       ctx.stroke();
 
-      // 현재 법선벡터 화살표
       const p0 = project3D(0, 0, 0, w, h);
       const pTip = project3D(nx, ny, nz, w, h);
       ctx.strokeStyle = "#d62728";
@@ -639,7 +660,7 @@
       const { ctx, w, h } = prepCanvas(canvas);
       ctx.clearRect(0, 0, w, h);
 
-      const pad = { l: 52, r: 16, t: 16, b: 38 };
+      const pad = { l: 52, r: 16, t: 16, b: 36 };
       const plotW = w - pad.l - pad.r;
       const plotH = h - pad.t - pad.b;
 
@@ -654,7 +675,6 @@
       const toX = (th) => pad.l + (th / thMax) * plotW;
       const toY = (dth) => pad.t + ((dthAbs - dth) / (2 * dthAbs)) * plotH;
 
-      // 배경 궤적
       ctx.strokeStyle = "rgba(140, 150, 165, 0.28)";
       ctx.lineWidth = 1;
       for (const orb of bgOrbits) {
@@ -668,7 +688,6 @@
         ctx.stroke();
       }
 
-      // 영선 및 축
       ctx.strokeStyle = "#cbd5e1";
       ctx.lineWidth = 1;
       ctx.strokeRect(pad.l, pad.t, plotW, plotH);
@@ -682,7 +701,6 @@
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // 선택 궤적
       ctx.strokeStyle = "#d62728";
       ctx.lineWidth = 2.8;
       ctx.beginPath();
@@ -694,7 +712,6 @@
       }
       ctx.stroke();
 
-      // 초기점 & 현재점
       ctx.fillStyle = "#111111";
       ctx.beginPath();
       ctx.arc(toX(thetaArr[0]), toY(dthetaArr[0]), 4.5, 0, Math.PI * 2);
@@ -708,7 +725,7 @@
       ctx.fillStyle = "#444";
       ctx.font = "12px sans-serif";
       ctx.fillText("θ [rad]", pad.l + plotW * 0.45, h - 10);
-      ctx.fillText("θ̇", 10, pad.t + 12);
+      ctx.fillText("θ̇", 12, pad.t + 14);
     }
 
     function drawTimeSeries(canvasId, arr, color, curIdx) {
@@ -716,7 +733,7 @@
       const { ctx, w, h } = prepCanvas(canvas);
       ctx.clearRect(0, 0, w, h);
 
-      const pad = { l: 52, r: 14, t: 10, b: 24 };
+      const pad = { l: 50, r: 14, t: 10, b: 22 };
       const plotW = w - pad.l - pad.r;
       const plotH = h - pad.t - pad.b;
 
@@ -747,7 +764,6 @@
       }
       ctx.stroke();
 
-      // 현재 시간 커서
       const cx = toX(tArr[curIdx]);
       ctx.setLineDash([5, 4]);
       ctx.strokeStyle = "#d62728";
@@ -762,8 +778,8 @@
       ctx.font = "11px sans-serif";
       ctx.fillText(yMax.toFixed(2), 4, pad.t + 10);
       ctx.fillText(yMin.toFixed(2), 4, pad.t + plotH);
-      ctx.fillText("0s", pad.l, h - 6);
-      ctx.fillText("6s", pad.l + plotW - 14, h - 6);
+      ctx.fillText("0s", pad.l, h - 5);
+      ctx.fillText("6s", pad.l + plotW - 14, h - 5);
     }
 
     function drawFft(curIdx) {
@@ -771,7 +787,7 @@
       const { ctx, w, h } = prepCanvas(canvas);
       ctx.clearRect(0, 0, w, h);
 
-      const pad = { l: 48, r: 16, t: 12, b: 28 };
+      const pad = { l: 46, r: 16, t: 10, b: 26 };
       const plotW = w - pad.l - pad.r;
       const plotH = h - pad.t - pad.b;
 
@@ -824,7 +840,7 @@
 
       ctx.fillStyle = "#57606a";
       ctx.font = "11px sans-serif";
-      ctx.fillText("주파수 f [Hz] (0 ~ 15 Hz)", pad.l + plotW * 0.36, h - 7);
+      ctx.fillText("주파수 f [Hz] (0 ~ 15 Hz)", pad.l + plotW * 0.36, h - 6);
     }
 
     function renderFrame() {
@@ -912,7 +928,7 @@
 
     function loop() {
       if (isPlaying) {
-        const step = Math.max(1, Math.round(6 * speed));
+        const step = Math.max(1, Math.round(1.5 * speed));
         idx += step;
         if (idx >= N_STEPS) {
           idx = 1;
