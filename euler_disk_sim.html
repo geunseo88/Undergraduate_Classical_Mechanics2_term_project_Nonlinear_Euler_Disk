@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>오일러 디스크 비선형 동역학 시뮬레이터</title>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --card: #ffffff;
+      --border: #d8dee4;
+      --text: #1f2328;
+      --muted: #57606a;
+      --blue: #0077bb;
+      --red: #d62728;
+      --teal: #009988;
+      --orange: #ee7733;
+      --indigo: #332288;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .app {
+      max-width: 1480px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+    }
+
+    .hint {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: 1.25fr 1.15fr 1.32fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .col-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    .card-title {
+      font-weight: 700;
+      font-size: 0.98rem;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .legend-inline {
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    canvas {
+      width: 100%;
+      display: block;
+      border-radius: 6px;
+      background: #ffffff;
+    }
+
+    .controls-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px 20px;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid #eef2f6;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 14px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: filter 0.15s ease;
+    }
+
+    button:hover {
+      filter: brightness(0.96);
+    }
+
+    #btnPlay {
+      background: #e7f3ff;
+      color: #0969da;
+      border-color: #b6d8ff;
+    }
+
+    #btnReset {
+      background: #e6ecf2;
+      color: var(--text);
+    }
+
+    #btnSound.on {
+      background: #dff0d8;
+      color: #255625;
+      border-color: #b7dfb0;
+    }
+
+    #btnSound.off {
+      background: #f2dede;
+      color: #843534;
+      border-color: #e4b9b9;
+    }
+
+    .scrub-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .sliders-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(300px, 1fr));
+      gap: 10px 28px;
+    }
+
+    .slider-row {
+      display: grid;
+      grid-template-columns: 185px 1fr 68px;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.92rem;
+    }
+
+    .slider-row label {
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .slider-val {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      cursor: pointer;
+      accent-color: var(--blue);
+    }
+
+    @media (max-width: 1100px) {
+      .grid-main {
+        grid-template-columns: 1fr;
+      }
+      .sliders-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>오일러 디스크 비선형 동역학 시뮬레이터</h1>
+      <div class="hint">기울기 θ가 0.25 rad 아래로 내려갈 때 고주파음 생성 · 슬라이더를 움직이면 즉시 재계산됩니다</div>
+    </header>
+
+    <div class="grid-main">
+      <!-- 좌측: 3D 법선벡터 궤적 + 하단 FFT -->
+      <div class="col-stack">
+        <div class="card">
+          <div class="card-title">
+            <span>법선벡터 ê₃(t) 궤적</span>
+            <span class="legend-inline"><span style="color:#0077bb">―</span> 궤적 · <span style="color:#d62728">―</span> 현재 ê₃ · 원반</span>
+          </div>
+          <canvas id="canvas3d" height="430"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title">
+            <span>θ(t) FFT 스펙트럼</span>
+            <span class="legend-inline">0 ~ 15 Hz</span>
+          </div>
+          <canvas id="canvasFft" height="210"></canvas>
+        </div>
+      </div>
+
+      <!-- 중앙: 위상 공간 포트레이트 + 하단 FFT 여백 맞춤 -->
+      <div class="col-stack">
+        <div class="card">
+          <div class="card-title">
+            <span>위상 공간 포트레이트</span>
+            <span class="legend-inline"><span style="color:#111">●</span> 초기 · <span style="color:#0077bb">●</span> 현재 · <span style="color:#d62728">―</span> 궤적</span>
+          </div>
+          <canvas id="canvasPhase" height="430"></canvas>
+        </div>
+        <div class="card" style="visibility: hidden;" aria-hidden="true">
+          <canvas height="210"></canvas>
+        </div>
+      </div>
+
+      <!-- 우측: 시간 동기화 시계열 3단 -->
+      <div class="col-stack">
+        <div class="card">
+          <div class="card-title"><span>시간 동기화 시계열 — θ [rad]</span></div>
+          <canvas id="canvasTheta" height="195"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>각속도 — φ̇ [rad/s]</span></div>
+          <canvas id="canvasDphi" height="195"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>스핀 — ω₃ [rad/s]</span></div>
+          <canvas id="canvasW3" height="195"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- 하단 컨트롤 -->
+    <div class="controls-card">
+      <div class="top-bar">
+        <button id="btnPlay" type="button">일시정지</button>
+        <button id="btnReset" type="button">원래대로</button>
+        <button id="btnSound" type="button" class="on">소리 ON</button>
+
+        <div class="scrub-group" style="max-width: 280px;">
+          <label for="sldSpeed" style="font-weight:600; white-space:nowrap;">재생 속도</label>
+          <input id="sldSpeed" type="range" min="0.2" max="3.0" step="0.05" value="1.0" />
+          <span id="valSpeed" class="slider-val">1.00x</span>
+        </div>
+
+        <div class="scrub-group">
+          <label for="sldTime" style="font-weight:600; white-space:nowrap;">시간 t [s]</label>
+          <input id="sldTime" type="range" min="0" max="6" step="0.002" value="0" />
+          <span id="valTime" class="slider-val">0.00 s</span>
+        </div>
+      </div>
+
+      <div class="sliders-grid">
+        <div class="slider-row">
+          <label for="sld_theta0">초기 기울기 θ₀ [rad]</label>
+          <input id="sld_theta0" type="range" min="0.05" max="1.40" step="0.01" value="0.80" />
+          <span id="val_theta0" class="slider-val">0.80</span>
+        </div>
+        <div class="slider-row">
+          <label for="sld_w30">초기 스핀 ω₃,₀ [rad/s]</label>
+          <input id="sld_w30" type="range" min="-15.0" max="25.0" step="0.2" value="6.00" />
+          <span id="val_w30" class="slider-val">6.00</span>
+        </div>
+
+        <div class="slider-row">
+          <label for="sld_dtheta0">초기 각속도 θ̇₀ [rad/s]</label>
+          <input id="sld_dtheta0" type="range" min="-2.0" max="2.0" step="0.02" value="0.15" />
+          <span id="val_dtheta0" class="slider-val">0.15</span>
+        </div>
+        <div class="slider-row">
+          <label for="sld_gamma">감쇠 계수 γ</label>
+          <input id="sld_gamma" type="range" min="0.0" max="1.5" step="0.01" value="0.00" />
+          <span id="val_gamma" class="slider-val">0.00</span>
+        </div>
+
+        <div class="slider-row">
+          <label for="sld_dphi0">초기 세차율 φ̇₀ [rad/s]</label>
+          <input id="sld_dphi0" type="range" min="0.5" max="15.0" step="0.1" value="4.00" />
+          <span id="val_dphi0" class="slider-val">4.00</span>
+        </div>
+        <div class="slider-row">
+          <label for="sld_g_over_a">중력/반지름 g/a</label>
+          <input id="sld_g_over_a" type="range" min="1.0" max="30.0" step="0.1" value="9.81" />
+          <span id="val_g_over_a" class="slider-val">9.81</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_PARAMS = {
+      theta0: 0.80,
+      dtheta0: 0.15,
+      dphi0: 4.00,
+      w30: 6.00,
+      gamma: 0.00,
+      k: 0.25,
+      g_over_a: 9.81,
+    };
+
+    const T_MAX = 6.0;
+    const N_STEPS = 2400;
+    const DT = T_MAX / (N_STEPS - 1);
+
+    let params = { ...DEFAULT_PARAMS };
+    let isPlaying = true;
+    let soundEnabled = true;
+    let speed = 1.0;
+    let idx = 1;
+    let lastSoundT = -1.0;
+    let audioCtx = null;
+
+    let tArr = new Float64Array(N_STEPS);
+    let thetaArr = new Float64Array(N_STEPS);
+    let dthetaArr = new Float64Array(N_STEPS);
+    let dphiArr = new Float64Array(N_STEPS);
+    let w3Arr = new Float64Array(N_STEPS);
+    let phiArr = new Float64Array(N_STEPS);
+    let psiArr = new Float64Array(N_STEPS);
+    let exArr = new Float64Array(N_STEPS);
+    let eyArr = new Float64Array(N_STEPS);
+    let ezArr = new Float64Array(N_STEPS);
+    let bgOrbits = [];
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function playTone(freqHz, amp = 0.2, duration = 0.06) {
+      if (!soundEnabled || !audioCtx || audioCtx.state !== "running") return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freqHz, now);
+
+      const fade = Math.min(duration * 0.25, 0.01);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(Math.min(0.35, amp), now + fade);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.01);
+    }
+
+    function triggerThetaNearZeroSound(thetaVal, tCur) {
+      const thetaThresh = 0.25;
+      if (!isPlaying || !soundEnabled) return;
+      if (thetaVal >= thetaThresh) return;
+      if (Math.abs(tCur - lastSoundT) < 0.045) return;
+
+      lastSoundT = tCur;
+      const ratio = Math.max(0, Math.min(1, (thetaThresh - thetaVal) / thetaThresh));
+      const freq = 450.0 + 2150.0 * Math.pow(ratio, 1.6);
+      const amp = 0.08 + 0.22 * ratio;
+      playTone(freq, amp, 0.06);
+    }
+
+    function odeDeriv(y, k, gOverA, gamma) {
+      const [theta, dtheta, dphi, w3, phi, psi] = y;
+      if (theta <= 1e-3) {
+        return [0, 0, 0, 0, 0, 0];
+      }
+      const s = Math.sin(theta);
+      const c = Math.cos(theta);
+      const safeS = Math.abs(s) < 1e-5 ? (s >= 0 ? 1e-5 : -1e-5) : s;
+
+      const ddtheta =
+        (k * dphi * dphi * s * c -
+          (2.0 * k + 1.0) * w3 * dphi * s -
+          gOverA * c -
+          gamma * dtheta) /
+        (k + 1.0);
+
+      const ddphi = (2.0 * dtheta * (w3 - dphi * c)) / safeS - 0.2 * gamma * dphi;
+      const dw3 = (dtheta * dphi * s) / (2.0 * k + 1.0) - 0.1 * gamma * w3;
+      const dpsi = w3 - dphi * c;
+
+      return [dtheta, ddtheta, ddphi, dw3, dphi, dpsi];
+    }
+
+    function rk4Step(y, dt, k, gOverA, gamma) {
+      const k1 = odeDeriv(y, k, gOverA, gamma);
+      const y2 = y.map((v, i) => v + 0.5 * dt * k1[i]);
+      const k2 = odeDeriv(y2, k, gOverA, gamma);
+      const y3 = y.map((v, i) => v + 0.5 * dt * k2[i]);
+      const k3 = odeDeriv(y3, k, gOverA, gamma);
+      const y4 = y.map((v, i) => v + dt * k3[i]);
+      const k4 = odeDeriv(y4, k, gOverA, gamma);
+
+      const next = y.map(
+        (v, i) => v + (dt / 6.0) * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i])
+      );
+      if (next[0] < 0) next[0] = Math.abs(next[0]);
+      return next;
+    }
+
+    function integrateTrajectory(y0, tEnd, steps, k, gOverA, gamma) {
+      const dt = tEnd / (steps - 1);
+      const outTheta = new Float64Array(steps);
+      const outDtheta = new Float64Array(steps);
+      const outDphi = new Float64Array(steps);
+      const outW3 = new Float64Array(steps);
+      const outPhi = new Float64Array(steps);
+      const outPsi = new Float64Array(steps);
+
+      let y = [...y0];
+      for (let i = 0; i < steps; i++) {
+        outTheta[i] = y[0];
+        outDtheta[i] = y[1];
+        outDphi[i] = y[2];
+        outW3[i] = y[3];
+        outPhi[i] = y[4];
+        outPsi[i] = y[5];
+        if (i < steps - 1) {
+          y = rk4Step(y, dt, k, gOverA, gamma);
+        }
+      }
+      return { outTheta, outDtheta, outDphi, outW3, outPhi, outPsi };
+    }
+
+    function recomputeTrajectory() {
+      const p = params;
+      for (let i = 0; i < N_STEPS; i++) {
+        tArr[i] = i * DT;
+      }
+
+      const main = integrateTrajectory(
+        [p.theta0, p.dtheta0, p.dphi0, p.w30, 0.0, 0.0],
+        T_MAX,
+        N_STEPS,
+        p.k,
+        p.g_over_a,
+        p.gamma
+      );
+
+      thetaArr = main.outTheta;
+      dthetaArr = main.outDtheta;
+      dphiArr = main.outDphi;
+      w3Arr = main.outW3;
+      phiArr = main.outPhi;
+      psiArr = main.outPsi;
+
+      for (let i = 0; i < N_STEPS; i++) {
+        const s = Math.sin(thetaArr[i]);
+        exArr[i] = s * Math.cos(phiArr[i]);
+        eyArr[i] = s * Math.sin(phiArr[i]);
+        ezArr[i] = Math.cos(thetaArr[i]);
+      }
+
+      bgOrbits = [];
+      const thList = [];
+      for (let j = 0; j < 9; j++) {
+        thList.push(0.15 + (j * (1.2 - 0.15)) / 8);
+      }
+      for (const thBg of thList) {
+        for (const dthBg of [-1.2, 0.0, 1.2]) {
+          const sBg = integrateTrajectory(
+            [thBg, dthBg, p.dphi0, p.w30, 0.0, 0.0],
+            4.0,
+            240,
+            p.k,
+            p.g_over_a,
+            0.0
+          );
+          bgOrbits.push({ th: sBg.outTheta, dth: sBg.outDtheta });
+        }
+      }
+    }
+
+    function prepCanvas(canvas) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const targetW = Math.max(200, Math.round(rect.width * dpr));
+      const targetH = Math.max(120, Math.round(canvas.height * dpr));
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w: rect.width, h: canvas.height };
+    }
+
+    function project3D(x, y, z, w, h) {
+      // 간단한 등각/투시 혼합 뷰
+      const yaw = 0.65;
+      const pitch = 0.42;
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+      const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+
+      const x1 = x * cosY - y * sinY;
+      const y1 = x * sinY + y * cosY;
+      const z2 = z * cosP - y1 * sinP;
+      const y2 = z * sinP + y1 * cosP;
+
+      const scale = Math.min(w, h) * 0.34;
+      const cx = w * 0.5;
+      const cy = h * 0.64;
+      const persp = 1.0 / (1.0 - y2 * 0.16);
+      return {
+        px: cx + x1 * scale * persp,
+        py: cy - z2 * scale * persp,
+      };
+    }
+
+    function draw3D(curIdx) {
+      const canvas = document.getElementById("canvas3d");
+      const { ctx, w, h } = prepCanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+
+      // 바닥 그리드 및 축
+      ctx.strokeStyle = "#e5e9ef";
+      ctx.lineWidth = 1;
+      for (let g = -1; g <= 1.01; g += 0.5) {
+        const pA = project3D(-1, g, 0, w, h);
+        const pB = project3D(1, g, 0, w, h);
+        ctx.beginPath();
+        ctx.moveTo(pA.px, pA.py);
+        ctx.lineTo(pB.px, pB.py);
+        ctx.stroke();
+
+        const pC = project3D(g, -1, 0, w, h);
+        const pD = project3D(g, 1, 0, w, h);
+        ctx.beginPath();
+        ctx.moveTo(pC.px, pC.py);
+        ctx.lineTo(pD.px, pD.py);
+        ctx.stroke();
+      }
+
+      // 반구 와이어프레임
+      ctx.strokeStyle = "rgba(120, 130, 145, 0.25)";
+      ctx.lineWidth = 1;
+      for (let vi = 1; vi <= 4; vi++) {
+        const v = (vi / 4) * (Math.PI / 2);
+        ctx.beginPath();
+        for (let ui = 0; ui <= 24; ui++) {
+          const u = (ui / 24) * Math.PI * 2;
+          const pt = project3D(Math.cos(u) * Math.sin(v), Math.sin(u) * Math.sin(v), Math.cos(v), w, h);
+          if (ui === 0) ctx.moveTo(pt.px, pt.py);
+          else ctx.lineTo(pt.px, pt.py);
+        }
+        ctx.stroke();
+      }
+
+      // 법선벡터 궤적
+      ctx.strokeStyle = "#0077bb";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let i = 0; i <= curIdx; i++) {
+        const pt = project3D(exArr[i], eyArr[i], ezArr[i], w, h);
+        if (i === 0) ctx.moveTo(pt.px, pt.py);
+        else ctx.lineTo(pt.px, pt.py);
+      }
+      ctx.stroke();
+
+      // 디스크 링 (법선벡터에 수직)
+      const nx = exArr[curIdx], ny = eyArr[curIdx], nz = ezArr[curIdx];
+      const ref = Math.abs(nz) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+      let ux = ny * ref[2] - nz * ref[1];
+      let uy = nz * ref[0] - nx * ref[2];
+      let uz = nx * ref[1] - ny * ref[0];
+      const uNorm = Math.hypot(ux, uy, uz) || 1;
+      ux /= uNorm; uy /= uNorm; uz /= uNorm;
+      const vx = ny * uz - nz * uy;
+      const vy = nz * ux - nx * uz;
+      const vz = nx * uy - ny * ux;
+
+      ctx.strokeStyle = "#222222";
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      for (let a = 0; a <= 36; a++) {
+        const ang = (a / 36) * Math.PI * 2;
+        const ca = Math.cos(ang) * 0.42;
+        const sa = Math.sin(ang) * 0.42;
+        const pt = project3D(nx + ca * ux + sa * vx, ny + ca * uy + sa * vy, nz + ca * uz + sa * vz, w, h);
+        if (a === 0) ctx.moveTo(pt.px, pt.py);
+        else ctx.lineTo(pt.px, pt.py);
+      }
+      ctx.stroke();
+
+      // 현재 법선벡터 화살표
+      const p0 = project3D(0, 0, 0, w, h);
+      const pTip = project3D(nx, ny, nz, w, h);
+      ctx.strokeStyle = "#d62728";
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.moveTo(p0.px, p0.py);
+      ctx.lineTo(pTip.px, pTip.py);
+      ctx.stroke();
+
+      ctx.fillStyle = "#d62728";
+      ctx.beginPath();
+      ctx.arc(pTip.px, pTip.py, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawPhase(curIdx) {
+      const canvas = document.getElementById("canvasPhase");
+      const { ctx, w, h } = prepCanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+
+      const pad = { l: 52, r: 16, t: 16, b: 38 };
+      const plotW = w - pad.l - pad.r;
+      const plotH = h - pad.t - pad.b;
+
+      let thMax = 1.35;
+      let dthAbs = 1.5;
+      for (let i = 0; i < N_STEPS; i++) {
+        if (thetaArr[i] + 0.1 > thMax) thMax = thetaArr[i] + 0.1;
+        const absD = Math.abs(dthetaArr[i]) * 1.25;
+        if (absD > dthAbs) dthAbs = absD;
+      }
+
+      const toX = (th) => pad.l + (th / thMax) * plotW;
+      const toY = (dth) => pad.t + ((dthAbs - dth) / (2 * dthAbs)) * plotH;
+
+      // 배경 궤적
+      ctx.strokeStyle = "rgba(140, 150, 165, 0.28)";
+      ctx.lineWidth = 1;
+      for (const orb of bgOrbits) {
+        ctx.beginPath();
+        for (let i = 0; i < orb.th.length; i++) {
+          const x = toX(orb.th[i]);
+          const y = toY(orb.dth[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      // 영선 및 축
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(pad.l, pad.t, plotW, plotH);
+
+      const zeroY = toY(0);
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = "#888888";
+      ctx.beginPath();
+      ctx.moveTo(pad.l, zeroY);
+      ctx.lineTo(pad.l + plotW, zeroY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 선택 궤적
+      ctx.strokeStyle = "#d62728";
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      for (let i = 0; i <= curIdx; i++) {
+        const x = toX(thetaArr[i]);
+        const y = toY(dthetaArr[i]);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // 초기점 & 현재점
+      ctx.fillStyle = "#111111";
+      ctx.beginPath();
+      ctx.arc(toX(thetaArr[0]), toY(dthetaArr[0]), 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#0077bb";
+      ctx.beginPath();
+      ctx.arc(toX(thetaArr[curIdx]), toY(dthetaArr[curIdx]), 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#444";
+      ctx.font = "12px sans-serif";
+      ctx.fillText("θ [rad]", pad.l + plotW * 0.45, h - 10);
+      ctx.fillText("θ̇", 10, pad.t + 12);
+    }
+
+    function drawTimeSeries(canvasId, arr, color, curIdx) {
+      const canvas = document.getElementById(canvasId);
+      const { ctx, w, h } = prepCanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+
+      const pad = { l: 52, r: 14, t: 10, b: 24 };
+      const plotW = w - pad.l - pad.r;
+      const plotH = h - pad.t - pad.b;
+
+      let yMin = Infinity, yMax = -Infinity;
+      for (let i = 0; i < N_STEPS; i++) {
+        if (arr[i] < yMin) yMin = arr[i];
+        if (arr[i] > yMax) yMax = arr[i];
+      }
+      const span = Math.max(1e-2, yMax - yMin);
+      yMin -= span * 0.12;
+      yMax += span * 0.12;
+
+      const toX = (t) => pad.l + (t / T_MAX) * plotW;
+      const toY = (v) => pad.t + ((yMax - v) / (yMax - yMin)) * plotH;
+
+      ctx.strokeStyle = "#e5e9ef";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(pad.l, pad.t, plotW, plotH);
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let i = 0; i <= curIdx; i++) {
+        const x = toX(tArr[i]);
+        const y = toY(arr[i]);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // 현재 시간 커서
+      const cx = toX(tArr[curIdx]);
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = "#d62728";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx, pad.t);
+      ctx.lineTo(cx, pad.t + plotH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "#57606a";
+      ctx.font = "11px sans-serif";
+      ctx.fillText(yMax.toFixed(2), 4, pad.t + 10);
+      ctx.fillText(yMin.toFixed(2), 4, pad.t + plotH);
+      ctx.fillText("0s", pad.l, h - 6);
+      ctx.fillText("6s", pad.l + plotW - 14, h - 6);
+    }
+
+    function drawFft(curIdx) {
+      const canvas = document.getElementById("canvasFft");
+      const { ctx, w, h } = prepCanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+
+      const pad = { l: 48, r: 16, t: 12, b: 28 };
+      const plotW = w - pad.l - pad.r;
+      const plotH = h - pad.t - pad.b;
+
+      ctx.strokeStyle = "#e5e9ef";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(pad.l, pad.t, plotW, plotH);
+
+      const n = curIdx + 1;
+      if (n >= 16) {
+        let mean = 0;
+        for (let i = 0; i < n; i++) mean += thetaArr[i];
+        mean /= n;
+
+        const maxFreq = 15.0;
+        const bins = 90;
+        const mags = new Float64Array(bins);
+        let peak = 1e-6;
+
+        for (let b = 0; b < bins; b++) {
+          const f = (b / (bins - 1)) * maxFreq;
+          let re = 0, im = 0;
+          for (let i = 0; i < n; i++) {
+            const ang = 2 * Math.PI * f * tArr[i];
+            const val = thetaArr[i] - mean;
+            re += val * Math.cos(ang);
+            im -= val * Math.sin(ang);
+          }
+          const amp = (2.0 * Math.hypot(re, im)) / n;
+          mags[b] = amp;
+          if (amp > peak) peak = amp;
+        }
+
+        ctx.beginPath();
+        for (let b = 0; b < bins; b++) {
+          const x = pad.l + (b / (bins - 1)) * plotW;
+          const y = pad.t + plotH - (mags[b] / peak) * (plotH * 0.9);
+          if (b === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = "#332288";
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        ctx.lineTo(pad.l + plotW, pad.t + plotH);
+        ctx.lineTo(pad.l, pad.t + plotH);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(51, 34, 136, 0.16)";
+        ctx.fill();
+      }
+
+      ctx.fillStyle = "#57606a";
+      ctx.font = "11px sans-serif";
+      ctx.fillText("주파수 f [Hz] (0 ~ 15 Hz)", pad.l + plotW * 0.36, h - 7);
+    }
+
+    function renderFrame() {
+      const tCur = tArr[idx];
+      triggerThetaNearZeroSound(thetaArr[idx], tCur);
+
+      const sldTime = document.getElementById("sldTime");
+      sldTime.value = tCur.toFixed(3);
+      document.getElementById("valTime").textContent = `${tCur.toFixed(2)} s`;
+
+      draw3D(idx);
+      drawPhase(idx);
+      drawTimeSeries("canvasTheta", thetaArr, "#0077bb", idx);
+      drawTimeSeries("canvasDphi", dphiArr, "#009988", idx);
+      drawTimeSeries("canvasW3", w3Arr, "#ee7733", idx);
+      drawFft(idx);
+    }
+
+    function bindControls() {
+      const btnPlay = document.getElementById("btnPlay");
+      btnPlay.addEventListener("click", () => {
+        ensureAudioContext();
+        isPlaying = !isPlaying;
+        btnPlay.textContent = isPlaying ? "일시정지" : "재생";
+      });
+
+      const btnSound = document.getElementById("btnSound");
+      btnSound.addEventListener("click", () => {
+        ensureAudioContext();
+        soundEnabled = !soundEnabled;
+        btnSound.textContent = soundEnabled ? "소리 ON" : "소리 OFF";
+        btnSound.className = soundEnabled ? "on" : "off";
+      });
+
+      const sldSpeed = document.getElementById("sldSpeed");
+      sldSpeed.addEventListener("input", () => {
+        speed = parseFloat(sldSpeed.value);
+        document.getElementById("valSpeed").textContent = `${speed.toFixed(2)}x`;
+      });
+
+      const sldTime = document.getElementById("sldTime");
+      sldTime.addEventListener("input", () => {
+        ensureAudioContext();
+        isPlaying = false;
+        btnPlay.textContent = "재생";
+        const targetT = parseFloat(sldTime.value);
+        idx = Math.max(1, Math.min(N_STEPS - 1, Math.round(targetT / DT)));
+        renderFrame();
+      });
+
+      const paramKeys = ["theta0", "dtheta0", "dphi0", "w30", "gamma", "g_over_a"];
+      for (const key of paramKeys) {
+        const sld = document.getElementById(`sld_${key}`);
+        const lbl = document.getElementById(`val_${key}`);
+        sld.addEventListener("input", () => {
+          ensureAudioContext();
+          params[key] = parseFloat(sld.value);
+          lbl.textContent = params[key].toFixed(2);
+          recomputeTrajectory();
+          idx = Math.max(1, Math.min(N_STEPS - 1, idx));
+          renderFrame();
+        });
+      }
+
+      document.getElementById("btnReset").addEventListener("click", () => {
+        ensureAudioContext();
+        params = { ...DEFAULT_PARAMS };
+        speed = 1.0;
+        idx = 1;
+        isPlaying = true;
+        lastSoundT = -1.0;
+        btnPlay.textContent = "일시정지";
+        sldSpeed.value = "1.0";
+        document.getElementById("valSpeed").textContent = "1.00x";
+        for (const key of paramKeys) {
+          document.getElementById(`sld_${key}`).value = params[key];
+          document.getElementById(`val_${key}`).textContent = params[key].toFixed(2);
+        }
+        recomputeTrajectory();
+        renderFrame();
+      });
+
+      window.addEventListener("resize", () => renderFrame());
+    }
+
+    function loop() {
+      if (isPlaying) {
+        const step = Math.max(1, Math.round(6 * speed));
+        idx += step;
+        if (idx >= N_STEPS) {
+          idx = 1;
+        }
+      }
+      renderFrame();
+      requestAnimationFrame(loop);
+    }
+
+    bindControls();
+    recomputeTrajectory();
+    renderFrame();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
